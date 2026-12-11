@@ -22,16 +22,31 @@ KEY = 'yingtan4k'
 HOST = 'http://cms.lyyytv.cn'
 CMS_KEY = 'wP5bvxoc3yv7FoBQENFZuAF0EUYr4LTy'
 
-# 解析接口（fys.lyyytv.cn）：parsesId=8 解析站点自有云盘源，6/7 解析第三方官网页
+# 解析接口（fys.lyyytv.cn）：通道号会轮换，已知通道全失败时按 PARSE_SCAN 兜底扫描
 PARSE_BASE = 'http://fys.lyyytv.cn/api/index'
 PARSE_APPID = '10001'
-PARSE_IDS_SITE = (8,)
-PARSE_IDS_THIRD = (6, 7)
-# 第三方官方平台：走 parsesId=6/7 解析，失败才交壳内解析
+# site=站点自有云盘源直链，third=第三方官网页（爱奇艺/优酷/腾讯/B站/芒果）
+PARSE_IDS = {'site': (16,), 'third': (13,)}
+PARSE_SCAN = range(5, 26)
+PARSE_SCAN_TIMEOUT = 10
+# 扫描探针间隔：请求过密会触发 fys 的防火墙（整站 444 数分钟）
+PARSE_SCAN_DELAY = 1.5
+# 触发防火墙后的冷却时间，期间不再请求解析接口；连续命中按 300/600/1200s 递增
+# （封禁期内每发一次请求都可能把封禁窗口重新计时，别急着试探）
+PARSE_BLOCK_COOLDOWN = 300
+PARSE_BLOCK_MAX_STRIKES = 3
+# 一次全量扫描全部落空后的冷却时间，避免连续播放反复全量试
+PARSE_SCAN_COOLDOWN = 60
+# 已确认通道连续失败多少次后放开重新扫描（本进程首次失败不受此限）
+PARSE_RESCAN_AFTER = 2
+# 第三方官方平台：走第三方通道解析，失败才交壳内解析
 THIRD_PARTY_HOSTS = ('iqiyi.com', 'youku.com', 'bilibili.com', 'qq.com', 'mgtv.com')
 HEADERS = {'User-Agent': 'okhttp/4.12.0'}
 # 解析请求/回源头：对齐 JS 的 PH，避免 gzip 花屏
 PARSE_HEADERS = {'User-Agent': 'okhttp/4.12.0', 'Accept-Encoding': 'identity'}
+# 解析接口用持久 Session：站点防火墙按会话计数，不带 cookie 的裸请求容易被判成 CC 攻击封 IP
+_parse_session = requests.Session()
+_parse_session.headers.update(PARSE_HEADERS)
 
 # baidu.con 前缀加密常量（对齐 yt4k.js）
 DEC_PREFIX = 'https://baidu.con/'
@@ -55,6 +70,15 @@ _MEDIA_RE = re.compile(r'\.(?:mp4|m3u8?|flv|avi|mkv|ts|mov|wmv|webm|m4v|mpd)$', 
 
 _home_cache = {}
 _play_cache = {}
+# family -> 上次命中的通道号 / 已知通道连续失败次数
+_parse_id_active = {}
+_parse_fail = {}
+# 解析接口防火墙封禁截止时间戳
+_parse_block_until = 0
+# 连续命中防火墙的次数，用于递增冷却
+_parse_block_strikes = 0
+# 全量扫描落空后的冷却截止时间戳
+_parse_scan_until = 0
 
 
 def text(value):
@@ -255,24 +279,110 @@ def resolve_parse(body):
     return candidate
 
 
-def parse_url(raw, parse_ids):
-    """把原始地址拼到解析接口后请求，逐个通道尝试解出真实 URL。"""
-    if not raw:
+def parse_target(parse_id, encoded):
+    return '%s?parsesId=%d&appid=%s&videoUrl=%s' % (PARSE_BASE, parse_id, PARSE_APPID, encoded)
+
+
+def probe_channel(target, rounds, timeout):
+    """
+    请求单个解析通道，返回 (状态, 地址)：
+      ok      解析成功，地址可用
+      fail    通道有效但明确拒绝（HTTP 200 + code:0），重试无意义
+      error   网络错误/空响应，可按 rounds 重试
+      blocked 命中站点防火墙（444），必须立刻停止后续请求
+    """
+    for rnd in range(rounds):
+        if rnd > 0:
+            time.sleep(rnd * PARSE_BACKOFF)
+        try:
+            rsp = _parse_session.get(target, timeout=timeout, stream=True)
+        except Exception:
+            continue
+        try:
+            if rsp.status_code == 444:
+                return 'blocked', ''
+            if rsp.status_code != 200:
+                continue
+            try:
+                body = rsp.text
+            except Exception:
+                continue
+        finally:
+            rsp.close()
+        if not body:
+            continue
+        resolved = resolve_parse(body)
+        if resolved.startswith('http'):
+            return 'ok', resolved
+        return 'fail', ''
+    return 'error', ''
+
+
+def scan_ids(family):
+    """按与已知通道的距离由近及远扫描：通道号既可能递增也可能回退（17 → 16）。"""
+    low, high = PARSE_SCAN[0], PARSE_SCAN[-1]
+    known = PARSE_IDS[family]
+    candidates = [i for i in range(low, high + 1) if i not in known]
+    candidates.sort(key=lambda i: min(abs(i - k) for k in known))
+    return candidates
+
+
+def mark_parse_blocked():
+    """记录一次防火墙命中：冷却按连续命中次数递增，避免封禁期内反复试探。"""
+    global _parse_block_until, _parse_block_strikes
+    _parse_block_strikes = min(_parse_block_strikes + 1, PARSE_BLOCK_MAX_STRIKES)
+    _parse_block_until = time.time() + PARSE_BLOCK_COOLDOWN * (2 ** (_parse_block_strikes - 1))
+
+
+def parse_url(raw, family):
+    """
+    解析原始地址。通道号会轮换，依次尝试：
+      1) 本进程上次命中的通道
+      2) 已知通道 PARSE_IDS[family]
+    都失败后按 scan_ids 的顺序兜底扫描：本进程尚未确认过通道时立即扫，
+    之后需连续失败 PARSE_RESCAN_AFTER 次才重扫，避免每次播放都全量试。
+    命中的通道号写回 _parse_id_active 并清零失败计数。
+    扫描探针之间留 PARSE_SCAN_DELAY，命中 444 时整体冷却（300/600/1200s 递增），
+    否则密集扫描会把本机 IP 打进站点防火墙，导致整站数分钟不可用。
+    """
+    global _parse_block_until, _parse_scan_until, _parse_block_strikes
+    if not raw or time.time() < _parse_block_until:
         return ''
     encoded = urllib.parse.quote(raw, safe="!'()*")
-    for parse_id in parse_ids:
-        target = '%s?parsesId=%d&appid=%s&videoUrl=%s' % (PARSE_BASE, parse_id, PARSE_APPID, encoded)
-        for rnd in range(PARSE_ROUNDS):
-            if rnd > 0:
-                time.sleep(rnd * PARSE_BACKOFF)
-            try:
-                rsp = requests.get(target, headers=PARSE_HEADERS, timeout=30)
-                if rsp.status_code == 200 and rsp.text:
-                    resolved = resolve_parse(rsp.text)
-                    if resolved.startswith('http'):
-                        return resolved
-            except Exception:
-                pass
+    known = list(PARSE_IDS[family])
+    active = _parse_id_active.get(family)
+    if active and active not in known:
+        known.insert(0, active)
+    for parse_id in known:
+        state, resolved = probe_channel(parse_target(parse_id, encoded), PARSE_ROUNDS, 30)
+        if state == 'blocked':
+            mark_parse_blocked()
+            return ''
+        if state == 'ok':
+            _parse_id_active[family] = parse_id
+            _parse_fail[family] = 0
+            _parse_block_strikes = 0
+            return resolved
+
+    first_try = active is None
+    _parse_fail[family] = _parse_fail.get(family, 0) + 1
+    if not first_try and _parse_fail[family] < PARSE_RESCAN_AFTER:
+        return ''
+    _parse_fail[family] = 0
+    if time.time() < _parse_scan_until:
+        return ''
+    for index, parse_id in enumerate(scan_ids(family)):
+        if index:
+            time.sleep(PARSE_SCAN_DELAY)
+        state, resolved = probe_channel(parse_target(parse_id, encoded), 1, PARSE_SCAN_TIMEOUT)
+        if state == 'blocked':
+            mark_parse_blocked()
+            return ''
+        if state == 'ok':
+            _parse_id_active[family] = parse_id
+            _parse_block_strikes = 0
+            return resolved
+    _parse_scan_until = time.time() + PARSE_SCAN_COOLDOWN
     return ''
 
 
@@ -469,7 +579,7 @@ def search(key, pg):
 
 
 def play(play_id):
-    """自有云盘源用 parsesId=8，第三方官网页用 6/7；解析失败才交壳内解析。"""
+    """自有云盘源与第三方官网页分别走各自解析通道；解析失败才交壳内解析。"""
     original = decrypt_lvdou(play_id)
     if not original:
         return {'parse': 0, 'url': '', 'header': dict(PARSE_HEADERS)}
@@ -481,6 +591,7 @@ def play(play_id):
             original = decrypted
 
     third_party = is_third_party_url(original)
+    family = 'third' if third_party else 'site'
 
     # 解析结果缓存（第三方解析地址为一次性 token，不能复用）
     now = time.time()
@@ -489,10 +600,7 @@ def play(play_id):
         if cached and cached[0] > now:
             return {'parse': 0, 'url': cached[1], 'header': dict(PARSE_HEADERS)}
 
-    resolved = parse_url(original, PARSE_IDS_THIRD if third_party else PARSE_IDS_SITE)
-    # 解析服务不认直链时，直链本身可播就原样返回
-    if not resolved and is_media_url(original):
-        resolved = original
+    resolved = parse_url(original, family)
     if resolved:
         if not third_party:
             _play_cache[original] = (now + PLAY_CACHE_TTL, resolved)

@@ -25,15 +25,18 @@ class Spider(Spider):
   _kvAppKey = "333.1339"
   _hisPs = 20  # 历史每页项数(接口上限30)
   _favPs = 20  # 收藏每页项数(接口上限20)
-  # 登录 Cookie 常量, ext 配置里的 cookie 优先级更高
-  _savedCookie = "buvid3=69EF021A-E6AF-074A-CDD0-3F16F212A02166196infoc; b_nut=1794356863; buvid4=B1320198-0465-EE64-24DD-D2C510FB76FG66196-026111108-d6KEpP6GSI8PoxwPM1r0fZy%2F%2BrpZo87G%2FndnwDRnxiPvPqKILr%2BIPQnxIC8AImDi; buvid_fp=cfde7dd03a07bd9a45a390cb40e87cfb; _uuid=F9543FE8-A2DA-7B48-C8CE-7197A16109F1C66806infoc; home_feed_column=5; user_site=CN; DedeUserID=406729104; DedeUserID__ckMd5=fbc1bebe77240e2c; default_sites=%5B%22CN%22%2C%22OVERSEAS%22%5D; CURRENT_QUALITY=0; rpdid=0zbfVJIp1a|4ZMHIxqy|CCA|3w1XqXXA; theme-tip-show=SHOWED; hit-dyn-v2=1; browser_resolution=1912-922; bp_t_offset_406729104=1269326976733151232; CURRENT_FNVAL=4048; SESSDATA=6efc2606%2C1810964693%2Cd8e98%2Ab1CjA5FM33dBWzg9LDr-RmIbobwlAQ8rld2knxQ9gtlrWk6IaymqpnGaOsfVp1JUStXRMSVl8wTDF5cmd3eGtwNnZxYmxNanhSaTBWSFVESjh4Q3FKV2tlUHoxS05icmFoRTlZYnZpbjdMMUlXczZucmxmamFmLTJQenpVX0hZODhoOWQwaDJ3QldRIIEC; bili_jct=8cab194174f5b36b226740b03ae6e31d; sid=qi6bsffz; bili_ticket=eyJhbGciOiJIUzI1NiIsImtpZCI6InMwMyIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3OTU2NzI0ODUsImlhdCI6MTc5NTQxMzIyNSwicGx0IjotMX0.hzVuChtaICTk2-FThgzybomfoLlVE31-bg-frgbUKAw; bili_ticket_expires=1795672425; DATE=1795413283138; umcr9xle=U2FsdGVkX1/Aor5nU+JaWO+49OheP1jxSTDNVYi5vbhdLClRPkZnWABMTECf3fUY; cmci9xde=U2FsdGVkX1+hURxRsFXNxdjIUod3wSmIWaonTTeBA0PMfxpZLELzJHX3AfyifkgPMTHwyWOZAZu1yyqjiv8Rrg==; pmck9xge=U2FsdGVkX1+/LPB5njO2UOR4J6yreIPzKdouqorNaR4=; assva6=U2FsdGVkX19EdzSvwMK8compS3bSo8QeyS74TGwaito=; assva5=U2FsdGVkX1+SsK2tmuiqfezhfrdg+Bk6zYcRLIvIgUSf7Pob3NIZC00UIG6DTWZY8B/fBL41AouxlE1LshNTwg==; bmg_af_switch=1; bmg_src_def_domain=i1.hdslb.com; bmg_af_sc={\"none\":{\"on\":1,\"def\":\"i1.hdslb.com\"},\"sgp\":{\"on\":1,\"def\":\"i1-sgp.hdslb.com\"}}; b_lsid=B631637B_1A206F8F6A0"
+  # 登录态由独立登录中心扫码后写入宿主 filesDir/bili_cookie.txt, 本爬虫只读;
+  # ext 里显式给的 cookie 优先级更高, 且不再读文件
+  _cookieName = "bili_cookie.txt"
 
   def getName(self):
     return "bilibili"
 
   def init(self, extend=""):
-    self._cookie = self._savedCookie
-    self._buvid3 = ""
+    self._extCookie = ""
+    self._cookie = ""
+    self._cookiePath = self._cookieFilePath()
+    self._buvid = ""
     self._chan = []
     self._chanAt = 0
     self._mid = ""
@@ -48,11 +51,52 @@ class Spider(Spider):
     if extend:
       try:
         cfg = json.loads(extend)
-        extCookie = (cfg.get("cookie") or "").strip()
-        if extCookie:
-          self._cookie = extCookie
+        self._extCookie = (cfg.get("cookie") or "").strip()
       except (json.JSONDecodeError, TypeError):
         pass
+
+  def _cookieFilePath(self):
+    # 登录中心与本爬虫在同一个宿主进程, 登录态都落在宿主 filesDir 根目录。
+    # 插件脚本位置因宿主而异: FongMi/TVBoxOS 在 cache/py, DebugBox 在 files/py_plugins,
+    # 两种路径都能从应用数据目录 (/data/user/0/<pkg>) 反推出 filesDir
+    filesDir = ""
+    try:
+      from com.chaquo.python import Python
+      filesDir = Python.getPlatform().getApplication().getFilesDir().getAbsolutePath()
+    except Exception:
+      # 非 AndroidPlatform(FongMi 自建的 com.fongmi.chaquo.Platform 没有 getApplication) 时走下面的路径推断
+      filesDir = ""
+    if filesDir:
+      return os.path.join(filesDir, self._cookieName)
+    path = os.path.abspath(__file__)
+    for name in ("files", "cache"):
+      mark = os.sep + name + os.sep
+      if mark in path:
+        return os.path.join(path.split(mark)[0], "files", self._cookieName)
+    return ""
+
+  def _refreshCookie(self):
+    # 每次请求前重读登录中心写入的文件: 扫码登录/退出登录后无需重启宿主
+    if self._extCookie:
+      self._cookie = self._extCookie
+      return self._cookie
+    if not self._cookiePath:
+      self._cookie = ""
+      return self._cookie
+    try:
+      with open(self._cookiePath, "r", encoding="utf-8") as f:
+        self._cookie = f.read().strip()
+    except OSError:
+      self._cookie = ""
+    return self._cookie
+
+  def _effectiveCookie(self):
+    # 登录态可能不带 buvid3 指纹, 缺了补上, 否则部分接口返回 412 风控
+    cookie = self._refreshCookie()
+    fingerprint = self._fingerprint() if "buvid3=" not in cookie else ""
+    if cookie and fingerprint:
+      return cookie + "; " + fingerprint
+    return cookie or fingerprint
 
   def homeContent(self, filter):
     classes = [
@@ -304,6 +348,7 @@ class Spider(Spider):
 
   def _favContent(self, pg, extend):
     folder = str(extend.get("folder") or "all")
+    self._refreshCookie()
     if folder == "all":
       items = self._favAllList()
       if not items and not self._cookie:
@@ -387,6 +432,7 @@ class Spider(Spider):
 
   def _seasonsContent(self, pg):
     # "我追的合集": collected/list 返回订阅的合集与收藏的收藏夹混排, fid=0 的是合集
+    self._refreshCookie()
     mid = self._myMid()
     if not mid:
       msg = "未登录或 Cookie 失效" if not self._cookie else "获取账号信息失败"
@@ -578,11 +624,11 @@ class Spider(Spider):
     
     # durl 数组按清晰度降序，第一个为最高画质
     url = durls[0].get("url", "")
-    return {
-      "parse": 0,
-      "url": url,
-      "header": {"User-Agent": self._headers["User-Agent"], "Referer": "https://www.bilibili.com/", "Cookie": self._cookie},
-    }
+    header = {"User-Agent": self._headers["User-Agent"], "Referer": "https://www.bilibili.com/"}
+    cookie = self._effectiveCookie()
+    if cookie:
+      header["Cookie"] = cookie
+    return {"parse": 0, "url": url, "header": header}
 
   def _dashVideoUrl(self, d, qn):
     # DASH 音视频分离, 只取视频流: 选不高于目标 qn 的最高档, 编码优先 AVC(兼容性), 其次 HEVC
@@ -607,7 +653,7 @@ class Spider(Spider):
 
   def _api(self, path, params=None):
     headers = dict(self._headers)
-    cookie = self._cookie or self._getBuvid3()
+    cookie = self._effectiveCookie()
     if cookie:
       headers["Cookie"] = cookie
     url = self._apiHost + path
@@ -627,14 +673,16 @@ class Spider(Spider):
         return {"code": -1, "msg": f"非JSON响应 http {rsp.status_code}"}
     return {"code": -1, "msg": lastErr}
 
-  def _getBuvid3(self):
-    if not self._buvid3:
+  def _fingerprint(self):
+    # buvid3/buvid4 浏览器指纹, 搜索等接口必需; 不是登录态, 不落盘
+    if not self._buvid:
       try:
         rsp = self.fetch(self._apiHost + "/x/frontend/finger/spi", headers=self._headers, timeout=10)
-        self._buvid3 = "buvid3=" + rsp.json()["data"]["b_3"]
-      except (requests.RequestException, ValueError, KeyError):
+        d = rsp.json()["data"]
+        self._buvid = "buvid3=" + d["b_3"] + "; buvid4=" + d["b_4"]
+      except (requests.RequestException, ValueError, KeyError, TypeError):
         return ""
-    return self._buvid3
+    return self._buvid
 
   def _popular(self, pg):
     return self._api("/x/web-interface/popular", {"ps": 20, "pn": pg})

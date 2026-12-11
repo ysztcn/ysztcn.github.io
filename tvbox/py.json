@@ -322,6 +322,26 @@
 				"短剧",
 				"预告片"
 			]
+		},
+		{
+			"key": "csp_Login",
+			"name": "登录中心",
+			"type": 3,
+			"api": "csp_Login",
+			"searchable": 0,
+			"quickSearch": 0,
+			"filterable": 0,
+			"ext": ""
+		},
+		{
+			"key": "push_agent",
+			"name": "手机推送",
+			"type": 3,
+			"api": "csp_Push",
+			"searchable": 0,
+			"quickSearch": 0,
+			"filterable": 0,
+			"ext": ""
 		}
 	],
 	"logo": "https://s1.imagehub.cc/images/2025/01/15/e8b21391c58ed454c13ade26c003e857.gif",
