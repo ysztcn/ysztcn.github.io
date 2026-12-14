@@ -1,0 +1,59 @@
+{
+  "spider": "./custom_spider.jar;md5;86954da60ee43f4b211b2cc2163b96ed",
+  "sites": [
+    {
+      "key": "csp_Bilibili",
+      "name": "Bilibili",
+      "type": 3,
+      "api": "csp_Bilibili",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "ext": ""
+    },
+    {
+      "key": "csp_Login",
+      "name": "登录中心",
+      "type": 3,
+      "api": "csp_Login",
+      "searchable": 0,
+      "quickSearch": 0,
+      "filterable": 0,
+      "ext": ""
+    },
+    {
+      "key": "push_agent",
+      "name": "手机推送",
+      "type": 3,
+      "api": "csp_Push",
+      "searchable": 0,
+      "quickSearch": 0,
+      "filterable": 0,
+      "ext": ""
+    },
+    {
+      "key": "csp_GoldMovie",
+      "name": "爱电影",
+      "type": 3,
+      "api": "csp_GoldMovie",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "ext": {
+        "site": "https://www.ivdy.com"
+      }
+    },
+    {
+      "key": "csp_GoldMovie2",
+      "name": "金牌影视",
+      "type": 3,
+      "api": "csp_GoldMovie",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "ext": {
+        "site": "https://www.jpyy.com"
+      }
+    }
+  ]
+}
