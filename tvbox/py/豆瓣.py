@@ -1,4 +1,9 @@
 import re
+import threading
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import requests
 from urllib.parse import quote
 
 from base.spider import Spider as BaseSpider
@@ -23,6 +28,108 @@ def _option(n, v=None):
     return {"n": n, "v": v if v is not None else n}
 
 
+_IMG_PROXY = {"port": 0, "started": False, "lock": threading.Lock(), "cache": {}}
+_IMG_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                  "(KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+    "Referer": "https://movie.douban.com/",
+    "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+}
+
+
+def _fetch_img(url):
+    parsed = urllib.parse.urlparse(url)
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme not in ("http", "https") or not (
+            host == "doubanio.com" or host.endswith(".doubanio.com")
+            or host == "douban.com" or host.endswith(".douban.com")):
+        raise ValueError("不支持的图片域名: " + host)
+    cache = _IMG_PROXY["cache"]
+    hit = cache.get(url)
+    if hit:
+        return hit
+    resp = requests.get(url, headers=_IMG_HEADERS, timeout=15)
+    ct = (resp.headers.get("Content-Type") or "image/jpeg").split(";")[0].strip()
+    # urllib 的 TLS 指纹会触发 EdgeOne JS 挑战（返回 200 text/html），requests 正常
+    if resp.status_code != 200 or not ct.startswith("image/"):
+        raise ValueError("图片下载失败: %s %s" % (resp.status_code, ct))
+    data = resp.content
+    if len(cache) > 128:
+        cache.clear()
+    cache[url] = (ct, data)
+    return ct, data
+
+
+def _ensure_img_proxy():
+    if _IMG_PROXY["started"]:
+        return _IMG_PROXY["port"]
+    with _IMG_PROXY["lock"]:
+        if _IMG_PROXY["started"]:
+            return _IMG_PROXY["port"]
+        try:
+            class _ImgHandler(BaseHTTPRequestHandler):
+                def _reply(self, withBody):
+                    q = urllib.parse.urlparse(self.path)
+                    if q.path != "/img":
+                        self.send_response(404)
+                        self.end_headers()
+                        return
+                    u = (urllib.parse.parse_qs(q.query).get("u") or [""])[0]
+                    if not u:
+                        self.send_response(400)
+                        self.end_headers()
+                        return
+                    ct, data = _fetch_img(u)
+                    self.send_response(200)
+                    self.send_header("Content-Type", ct)
+                    self.send_header("Content-Length", str(len(data)))
+                    self.send_header("Cache-Control", "public, max-age=86400")
+                    self.end_headers()
+                    if withBody:
+                        self.wfile.write(data)
+
+                def do_GET(self):
+                    try:
+                        self._reply(True)
+                    except Exception:
+                        try:
+                            self.send_response(502)
+                            self.end_headers()
+                        except Exception:
+                            pass
+
+                def do_HEAD(self):
+                    try:
+                        self._reply(False)
+                    except Exception:
+                        try:
+                            self.send_response(502)
+                            self.end_headers()
+                        except Exception:
+                            pass
+
+                def log_message(self, *args):
+                    pass
+
+            server = ThreadingHTTPServer(("127.0.0.1", 0), _ImgHandler)
+            _IMG_PROXY["port"] = server.server_address[1]
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            _IMG_PROXY["started"] = True
+        except Exception:
+            return 0
+    return _IMG_PROXY["port"]
+
+
+def _proxy_pic(url):
+    u = str(url or "").strip()
+    if not u or not (u.startswith("http://") or u.startswith("https://")):
+        return u
+    port = _ensure_img_proxy()
+    if not port:
+        return u
+    return "http://127.0.0.1:%d/img?u=%s" % (port, urllib.parse.quote(u, safe=""))
+
+
 class Spider(BaseSpider):
 
     def getName(self):
@@ -42,7 +149,7 @@ class Spider(BaseSpider):
             pic = item.get("cover_url") or ""
             # 搜索接口返回签名临时域名，带时效参数，替换为稳定图床域名
             pic = pic.replace("qnmob3-sign.doubanio.com", "img3.doubanio.com")
-        return pic
+        return _proxy_pic(pic)
 
     @staticmethod
     def _rating(item):

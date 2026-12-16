@@ -1,5 +1,5 @@
 {
-  "spider": "./custom_spider.jar;md5;925e3b77a711e0d6743cd4c6b29b63ec",
+  "spider": "./custom_spider.jar;md5;a7d769f7ef62a04b9c141de9e53541c1",
   "sites": [
     {
       "key": "csp_Bilibili",
