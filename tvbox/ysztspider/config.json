@@ -1,5 +1,5 @@
 {
-  "spider": "./custom_spider.jar;md5;a7d769f7ef62a04b9c141de9e53541c1",
+  "spider": "./custom_spider.jar;md5;33b15977fb4e0b4a6bc0eb752779da4e",
   "sites": [
     {
       "key": "csp_Bilibili",
@@ -54,6 +54,216 @@
       "ext": {
         "site": "https://www.jpyy.com"
       }
+    },
+    {
+      "key": "csp_XiFan",
+      "name": "西饭短剧",
+      "type": 3,
+      "api": "csp_XiFan",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 0,
+      "ext": ""
+    },
+    {
+      "key": "csp_XiaoPingGuo",
+      "name": "小苹果",
+      "type": 3,
+      "api": "csp_XiaoPingGuo",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "ext": ""
+    },
+    {
+      "key": "csp_DuBoKu",
+      "name": "独播库",
+      "type": 3,
+      "api": "csp_DuBoKu",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 0,
+      "ext": ""
+    },
+    {
+      "key": "csp_QiMao",
+      "name": "七猫短剧",
+      "type": 3,
+      "api": "csp_QiMao",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 0,
+      "ext": ""
+    },
+    {
+      "key": "csp_DuoDuo",
+      "name": "多多追剧",
+      "type": 3,
+      "api": "csp_DuoDuo",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 0,
+      "ext": ""
+    },
+    {
+      "key": "csp_YongLe",
+      "name": "永乐视频",
+      "type": 3,
+      "api": "csp_YongLe",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "ext": ""
+    },
+    {
+      "key": "csp_XiGua",
+      "name": "西瓜短剧",
+      "type": 3,
+      "api": "csp_XiGua",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "ext": ""
+    },
+    {
+      "key": "csp_YiYingShi",
+      "name": "壹影视",
+      "type": 3,
+      "api": "csp_YiYingShi",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "ext": ""
+    },
+    {
+      "key": "csp_DouBan",
+      "name": "豆瓣",
+      "type": 3,
+      "api": "csp_DouBan",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "ext": ""
+    },
+    {
+      "key": "csp_YingShiGongChang",
+      "name": "影视工厂",
+      "type": 3,
+      "api": "csp_YingShiGongChang",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "ext": ""
+    },
+    {
+      "key": "csp_AnManBaShi",
+      "name": "动漫巴士",
+      "type": 3,
+      "api": "csp_AnManBaShi",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "ext": ""
+    },
+    {
+      "key": "csp_FourKvm",
+      "name": "4KVM",
+      "type": 3,
+      "api": "csp_FourKvm",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "ext": ""
+    },
+    {
+      "key": "csp_YingTan4K",
+      "name": "影探4K",
+      "type": 3,
+      "api": "csp_YingTan4K",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "ext": ""
+    },
+    {
+      "key": "csp_VidHub",
+      "name": "VidHub",
+      "type": 3,
+      "api": "csp_VidHub",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "ext": ""
+    },
+    {
+      "key": "csp_PiPiLv",
+      "name": "皮皮驴",
+      "type": 3,
+      "api": "csp_PiPiLv",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "ext": ""
+    },
+    {
+      "key": "csp_GuLu",
+      "name": "咕噜咕噜",
+      "type": 3,
+      "api": "csp_GuLu",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "ext": ""
+    },
+    {
+      "key": "csp_HuangJu",
+      "name": "黄剧短剧",
+      "type": 3,
+      "api": "csp_HuangJu",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "ext": ""
+    },
+    {
+      "key": "csp_HuangGuo",
+      "name": "黄果",
+      "type": 3,
+      "api": "csp_HuangGuo",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "ext": ""
+    },
+    {
+      "key": "csp_FanQieDuanJu",
+      "name": "番茄短剧",
+      "type": 3,
+      "api": "csp_FanQieDuanJu",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "ext": ""
+    },
+    {
+      "key": "csp_HongGuoDuanJu",
+      "name": "红果短剧",
+      "type": 3,
+      "api": "csp_HongGuoDuanJu",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "ext": ""
+    },
+    {
+      "key": "csp_HongGuo",
+      "name": "红果短剧(网页版)",
+      "type": 3,
+      "api": "csp_HongGuo",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "ext": ""
     }
   ]
 }
