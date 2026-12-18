@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 # @Author  : Doubebly
 # @Time    : 2025/1/21 23:07
+import json
 import os
+import re
 import requests
 from lxml import etree
 from base.spider import Spider
@@ -28,14 +30,14 @@ class Spider(Spider):
     def homeVideoContent(self):
         return self.vod.homeVideoContent()
 
-    def categoryContent(self, cid, page, filter, ext):
-        return self.vod.categoryContent(cid, page, filter, ext)
+    def categoryContent(self, tid, pg, filter, extend):
+        return self.vod.categoryContent(tid, pg, filter, extend)
 
-    def detailContent(self, did):
-        return self.vod.detailContent(did)
+    def detailContent(self, ids):
+        return self.vod.detailContent(ids)
 
-    def searchContent(self, key, quick, page='1'):
-        return self.vod.searchContent(key, quick, page)
+    def searchContent(self, key, quick, pg='1'):
+        return self.vod.searchContent(key, quick, pg)
 
     def playerContent(self, flag, pid, vipFlags):
         return self.vod.playerContent(flag, pid, vipFlags)
@@ -53,7 +55,7 @@ class Vod:
         self.debug = False
         self.name = 'dm84'
         self.error_play_url = 'https://sf1-cdn-tos.huoshanstatic.com/obj/media-fe/xgplayer_doc_video/mp4/xgplayer-demo-720p.mp4'
-        self.home_url = 'https://dm84.tv'
+        self.home_url = 'https://dm84.top'
         self.headers = {
             "User-Agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Mobile Safari/537.36",
             "accept-language": "zh-CN,zh;q=0.9"
@@ -203,14 +205,23 @@ class Vod:
         data = self.get_data(self.home_url)
         return {'list': data, 'parse': 0, 'jx': 0}
 
-    def categoryContent(self, cid, page, filter, ext):
+    def categoryContent(self, tid, pg, filter, extend):
 
-        _type = ext.get('type') if ext.get('type') else ''
-        _year = ext.get('year') if ext.get('year') else ''
-        _by = ext.get('by') if ext.get('by') else ''
-        url = f'{self.home_url}/show-{cid}--{_by}-{_type}--{_year}-{page}.html'
+        _type = extend.get('type') if extend.get('type') else ''
+        _year = extend.get('year') if extend.get('year') else ''
+        _by = extend.get('by') if extend.get('by') else ''
+        page = int(pg) if str(pg).isdigit() else 1
+        url = f'{self.home_url}/show-{tid}--{_by}-{_type}--{_year}-{page}.html'
         data = self.get_data(url)
-        return {'list': data, 'parse': 0, 'jx': 0}
+        return {
+            'list': data,
+            'page': page,
+            'pagecount': max(1, getattr(self, '_pagecount', 1)),
+            'limit': 20,
+            'total': len(data),
+            'parse': 0,
+            'jx': 0
+        }
 
     def detailContent(self, did):
         ids = did[0]
@@ -263,17 +274,66 @@ class Vod:
             urls = root.xpath('//iframe/@src')
             if len(urls) == 0:
                 return {'url': self.error_play_url, 'parse': 0, 'jx': 0}
+            play_info = self.parse_hhplayer(urls[0])
+            if play_info:
+                return play_info
             return {'url': urls[0], 'parse': 1, 'jx': 0}
 
         except requests.RequestException as e:
             print(e)
             return {'url': self.error_play_url, 'parse': 0, 'jx': 0}
 
+    def parse_hhplayer(self, iframe):
+        host_match = re.match(r'(https?://[^/]+)', iframe)
+        if not host_match:
+            return None
+        host = host_match.group(1)
+        res = requests.get(iframe, headers={**self.headers, 'Referer': self.home_url + '/'}, timeout=15)
+        match = re.search(r'window\.__HHJX_BOOTSTRAP__=(\{.*?\});', res.text)
+        if not match:
+            return None
+        boot = json.loads(match.group(1))
+        payload = {
+            'url': boot['url'],
+            't': boot['t'],
+            'key': boot['key'],
+            'client_fallback': False
+        }
+        if boot.get('act') == 99:
+            payload['act'] = 99
+        resp = requests.post(f'{host}/api/parse', json=payload, headers={
+            **self.headers,
+            'Origin': host,
+            'Referer': iframe
+        }, timeout=20)
+        data = resp.json()
+        url = data.get('url')
+        if not url:
+            return None
+        if data.get('ext') == 'youku':
+            return {
+                'url': f'https://v.youku.com/v_show/id_{url}.html',
+                'parse': 0,
+                'jx': 1,
+                'header': self.headers
+            }
+        if not url.startswith('http'):
+            return None
+        return {'url': url, 'parse': 0, 'jx': 0, 'header': self.headers}
+
     def get_data(self, url):
         data = []
+        self._pagecount = 1
         try:
             res = requests.get(url, headers=self.headers)
             root = etree.HTML(res.text)
+            page_nums = []
+            for href in root.xpath('//div[contains(@class, "pages")]//a/@href'):
+                match = re.search(r'-(\d+)\.html$', href)
+                if match:
+                    page_nums.append(int(match.group(1)))
+            if page_nums:
+                self._pagecount = max(page_nums)
             data_list = root.xpath('//li/div[@class="item"]')
             for i in data_list:
                 data.append(
