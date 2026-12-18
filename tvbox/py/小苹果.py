@@ -10,17 +10,28 @@
 
 # -*- coding: utf-8 -*-
 # by @嗷呜
-import sys
+import json
 import time
-from pathlib import Path
-root = Path(__file__).parent.parent.resolve()
-sys.path.insert(0, str(root))  
 from base.spider import Spider
 
 class Spider(Spider):
 
     def init(self, extend=""):
-        pass
+        if extend:
+            try:
+                ext = json.loads(extend)
+                self._playerHeaders = {
+                    'user-agent': ext.get('userAgent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/117.0.0.0 Safari/537.36'),
+                    'user_id': ext.get('userId', 'XPGBOX'),
+                    'token2': ext.get('token2', ''),
+                    'version': ext.get('version', 'XPGBOX com.phoenix.tv1.6.1'),
+                    'hash': ext.get('hash', 'adc3'),
+                    'screenx': ext.get('screenx', '1280'),
+                    'token': ext.get('token', ''),
+                    'screeny': ext.get('screeny', '720'),
+                }
+            except json.JSONDecodeError:
+                pass
 
     def isVideoFormat(self, url):
         pass
@@ -33,11 +44,13 @@ class Spider(Spider):
     def destroy(self):
         pass
 
-    host='http://su.haotv.site'
+    host = 'http://su.haotv.site'
 
     headers = {
       "User-Agent": "okhttp/3.12.11"
     }
+
+    _playerHeaders = {}
 
     def homeContent(self, filter):
         data = self.fetch(f"{self.host}/api.php/v2.vod/androidtypes",headers=self.headers,).json()
@@ -51,7 +64,7 @@ class Spider(Spider):
         classes = []
         for item in data['data']:
             has_non_empty_field = False
-            item['soryby'] = ['updatetime', 'hits', 'score']
+            item['sortby'] = ['updatetime', 'hits', 'score']
             demos = ['时间', '人气', '评分']
             classes.append({"type_name": item["type_name"], "type_id": str(item["type_id"])})
             for key in dy:
@@ -86,8 +99,8 @@ class Spider(Spider):
         params = {
             "page": pg,
             "type": tid,
-            "area":extend.get('areaes',''),
-            "year":extend.get('yeares',''),
+            "area":extend.get('areas',''),
+            "year":extend.get('years',''),
             "sortby":extend.get('sortby',''),
             "class":extend.get('classes','')
         }
@@ -127,15 +140,8 @@ class Spider(Spider):
         return {'list':self.getlist(rsp['data']),'page':pg}
 
     def playerContent(self, flag, id, vipFlags):
-        header = {
+        header = self._playerHeaders or {
             'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/117.0.0.0 Safari/537.36',
-            'user_id': 'XPGBOX',
-            'token2': 'bVo+izKHvi10cTd0AX6GFaRIMJDhlT4urKBGpAbXZ+V+GUgMjgt8pItui98=',
-            'version': 'XPGBOX com.phoenix.tv1.6.1',
-            'hash': 'adc3',
-            'screenx': '1280',
-            'token': 'RXQbgXbWrw0FFzkNHHbYH5lsNPGgxh5wrq1rkE7PfNN1Dlkw0xZhjdt535ZdVFDtUWJjVqKZL9YFOYYiSE1XIK97VS16mT/udQkNSs08RHp0iEk6TnRWtQjoxmC9cgx/x6h6RH8mXey8uwI=',
-            'screeny': '720',
         }
         if 'http' not in id:
             id = f"{self.host}/hls/{id}.m3u8"

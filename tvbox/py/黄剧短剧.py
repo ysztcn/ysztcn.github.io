@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 # 黄剧短剧 TVBox 四壳通用 Python 源（适配 5.8.5+ 规范）
 # 站点：https://huangju.net/theater
+# 发布：https://meilengjinh-coder.github.io/seed/entry.html
 # 数据后端：https://api.huangju.net
 # 仅标准库；网络优先走宿主 self.fetch（需读 Set-Cookie 做 CloudFront 签名），无宿主时 urllib 兜底
 import re

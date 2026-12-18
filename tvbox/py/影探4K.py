@@ -21,6 +21,9 @@ except ImportError:
 KEY = 'yingtan4k'
 HOST = 'http://cms.lyyytv.cn'
 CMS_KEY = 'wP5bvxoc3yv7FoBQENFZuAF0EUYr4LTy'
+# CMS 下发的自有源 CDN 主机会轮换为别名域（my4kjx），该域整机 403（任何路径/UA/Referer 都拒），
+# 而解析通道只认原始域 ym4kjx；解析前按此表改回原始域，路径不变。
+SITE_CDN_ALIASES = {'my4kjx.lyyytv.cn': 'ym4kjx.lyyytv.cn'}
 
 # 解析接口（fys.lyyytv.cn）：通道号会轮换，已知通道全失败时按 PARSE_SCAN 兜底扫描
 PARSE_BASE = 'http://fys.lyyytv.cn/api/index'
@@ -186,6 +189,20 @@ def is_ldmax_url(value):
     return bool(_LDMAX_RE.match(text(value)))
 
 
+def canonical_site_url(value):
+    """自有源 CDN 别名域改回解析通道认的原始域（my4kjx → ym4kjx），保留路径与查询。"""
+    original = text(value)
+    if not is_http_url(original):
+        return original
+    parsed = urllib.parse.urlparse(original)
+    host = (parsed.hostname or '').lower()
+    canonical = SITE_CDN_ALIASES.get(host)
+    if not canonical:
+        return original
+    netloc = canonical if parsed.port is None else '%s:%d' % (canonical, parsed.port)
+    return urllib.parse.urlunparse(parsed._replace(netloc=netloc))
+
+
 def decrypt_ldmax(value, depth=0):
     """兼容老加密：ldmax.cooom 前缀"""
     if depth > 5:
@@ -334,6 +351,13 @@ def mark_parse_blocked():
     _parse_block_until = time.time() + PARSE_BLOCK_COOLDOWN * (2 ** (_parse_block_strikes - 1))
 
 
+def is_parse_echo(resolved, raw):
+    """回显判定：解析结果与输入是同一地址（百分号编码差异不算转换）。"""
+    if not resolved or not raw:
+        return False
+    return urllib.parse.unquote(text(resolved).strip()) == urllib.parse.unquote(text(raw).strip())
+
+
 def parse_url(raw, family):
     """
     解析原始地址。通道号会轮换，依次尝试：
@@ -359,6 +383,9 @@ def parse_url(raw, family):
             mark_parse_blocked()
             return ''
         if state == 'ok':
+            if is_parse_echo(resolved, raw):
+                # 原样回显 = 通道没转出播放地址（返回的是不可直连的源地址），换下一个通道
+                continue
             _parse_id_active[family] = parse_id
             _parse_fail[family] = 0
             _parse_block_strikes = 0
@@ -379,6 +406,8 @@ def parse_url(raw, family):
             mark_parse_blocked()
             return ''
         if state == 'ok':
+            if is_parse_echo(resolved, raw):
+                continue
             _parse_id_active[family] = parse_id
             _parse_block_strikes = 0
             return resolved
@@ -589,6 +618,9 @@ def play(play_id):
         decrypted = decrypt_ldmax(original)
         if decrypted:
             original = decrypted
+
+    # 自有源 CDN 别名域改回解析通道认的原始域（my4kjx 整机 403）
+    original = canonical_site_url(original)
 
     third_party = is_third_party_url(original)
     family = 'third' if third_party else 'site'

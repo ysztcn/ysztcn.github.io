@@ -2,12 +2,8 @@
 # @Author  : Doubebly
 # @Time    : 2025/1/21 23:07
 import os
-import sys
 import requests
 from lxml import etree
-from pathlib import Path
-root = Path(__file__).parent.parent.resolve()
-sys.path.insert(0, str(root))  
 from base.spider import Spider
 
 class Spider(Spider):

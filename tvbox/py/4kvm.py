@@ -6,7 +6,7 @@ import re
 import time
 from email.utils import parsedate_to_datetime
 from typing import Optional
-from urllib.parse import quote
+from urllib.parse import quote, urljoin, urlparse, urlunparse
 
 import requests
 from pyquery import PyQuery as pq
@@ -389,6 +389,61 @@ class Spider(Spider):
     k = base64.urlsafe_b64encode(key).decode()
     return f"{self.baseUrl}/video/play?p={dataid}&v={vod}&q={quality}&s={sign}&t={ts}&k={k}"
 
+  # 分片 CDN 由服务端在 wuxiais 族内轮询，us.var2 等海外节点对国内网络常劣化到 ~0.15 Mbps；
+  # 同内容路径在 cs.wuxiais.com 免 token 直接可取（实测 6~8 Mbps），命中慢域时改写分片域名。
+  # token 绑定签发域名，改写时必须整体去掉 query
+  _fastSegHost = "cs.wuxiais.com"
+  _slowSegHostRe = re.compile(r"^(?!cs\.wuxiais\.com$)[a-z0-9.-]+\.wuxiais\.com$", re.I)
+
+  def _swap_seg_host(self, url: str) -> str:
+    p = urlparse(url)
+    if not p.netloc or not self._slowSegHostRe.match(p.netloc):
+      return ""
+    return urlunparse(p._replace(netloc=self._fastSegHost, query="", fragment=""))
+
+  def _rewrite_m3u8(self, text: str, base_url: str) -> str:
+    """把慢速 wuxiais 节点的分片/密钥地址改写为 cs.wuxiais.com。
+    无慢域命中或不是 media playlist 时返回空串，由调用方按原地址播放。
+    返回值会被包成 data: URL（无 base），所有相对地址必须绝对化。"""
+    if not text.startswith("#EXTM3U"):
+      return ""
+    hasSlow = False
+    out = []
+    for line in text.splitlines():
+      s = line.strip()
+      if s.startswith("#"):
+        m = re.search(r'URI="([^"]+)"', s)
+        if m:
+          absu = urljoin(base_url, m.group(1))
+          swapped = self._swap_seg_host(absu)
+          hasSlow = hasSlow or bool(swapped)
+          s = s.replace(m.group(0), 'URI="%s"' % (swapped or absu))
+        out.append(s)
+      elif s:
+        absu = urljoin(base_url, s)
+        swapped = self._swap_seg_host(absu)
+        hasSlow = hasSlow or bool(swapped)
+        out.append(swapped or absu)
+      else:
+        out.append(line)
+    if not hasSlow:
+      return ""
+    return "\n".join(out) + "\n"
+
+  def _fix_slow_seg_host(self, m3u8Url: str) -> str:
+    """命中慢域时返回改写后的 data: playlist，否则返回空串"""
+    try:
+      resp = self._get(m3u8Url)
+    except Exception as e:
+      self.log(f"4kvm 拉取 m3u8 检查分片域名失败，按原地址播放: {e}")
+      return ""
+    if resp.status_code != 200:
+      return ""
+    text = self._rewrite_m3u8(resp.text, m3u8Url)
+    if not text:
+      return ""
+    return "data:application/vnd.apple.mpegurl;base64," + base64.b64encode(text.encode("utf-8")).decode("ascii")
+
   def playerContent(self, flag: str, id: str, vipFlags: list) -> dict:
     if not id:
       return {"parse": 0, "url": ""}
@@ -413,7 +468,9 @@ class Spider(Spider):
           if urls:
             best = max(urls, key=lambda q: q.get("bitrate", 0))
             # 播放请求不带 Referer：blbtgg 系 CDN 带 Referer 直接 403
-            return {"parse": 0, "url": best["url"], "header": {"User-Agent": self._headers["User-Agent"]}}
+            header = {"User-Agent": self._headers["User-Agent"]}
+            fixed = self._fix_slow_seg_host(best["url"])
+            return {"parse": 0, "url": fixed or best["url"], "header": header}
           self.log(f"4kvm 播放接口无可用地址: {resp.text[:200]}")
         else:
           self.log(f"4kvm 播放接口 {resp.status_code}: {resp.text[:200]}")
