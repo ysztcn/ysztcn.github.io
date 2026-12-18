@@ -1,4 +1,0 @@
-http://127.0.0.1:9978/proxy?do=live&url=https://sub.ottiptv.cc/huyayqk.m3u
-http://127.0.0.1:9978/proxy?do=live&url=https://sub.ottiptv.cc/bililive.m3u
-http://127.0.0.1:9978/proxy?do=live&url=https://sub.ottiptv.cc/douyuyqk.m3u
-http://127.0.0.1:9978/proxy?do=live&url=https://sub.ottiptv.cc/yylunbo.m3u

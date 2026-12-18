@@ -1,35 +1,27 @@
 {
-  "spider": "./custom_spider.jar;md5;33b15977fb4e0b4a6bc0eb752779da4e",
+  "spider": "./custom_spider.jar;md5;38fba0e28bf38e7c569e3a65486542ca",
   "sites": [
     {
-      "key": "csp_Bilibili",
-      "name": "Bilibili",
+      "key": "csp_DouBan",
+      "name": "豆瓣",
       "type": 3,
-      "api": "csp_Bilibili",
+      "api": "csp_DouBan",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1,
       "ext": ""
     },
-    {
-      "key": "csp_Login",
-      "name": "登录中心",
+	{
+      "key": "csp_Bilibili",
+      "name": "哔哩哔哩",
       "type": 3,
-      "api": "csp_Login",
-      "searchable": 0,
-      "quickSearch": 0,
+      "api": "csp_Bilibili",
+      "searchable": 1,
+      "quickSearch": 1,
       "filterable": 0,
       "ext": ""
-    },
-    {
-      "key": "push_agent",
-      "name": "手机推送",
-      "type": 3,
-      "api": "csp_Push",
-      "searchable": 0,
-      "quickSearch": 0,
-      "filterable": 0,
-      "ext": ""
+      // Bilibili 不使用 ext：登录态由下面的 csp_Login 登录中心扫码或粘贴写入
+      // 宿主 filesDir/bili_cookie.txt，Bilibili 每次请求前自动重读
     },
     {
       "key": "csp_GoldMovie",
@@ -39,9 +31,8 @@
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1,
-      "ext": {
-        "site": "https://www.ivdy.com"
-      }
+      "ext": { "site": "https://www.ivdy.com" }
+      // 同一个类可配多个站点，key 必须不同；ext 留空时用默认域名 ivdy.com
     },
     {
       "key": "csp_GoldMovie2",
@@ -51,9 +42,7 @@
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1,
-      "ext": {
-        "site": "https://www.jpyy.com"
-      }
+      "ext": { "site": "https://www.jpyy.com" }
     },
     {
       "key": "csp_XiFan",
@@ -106,26 +95,6 @@
       "ext": ""
     },
     {
-      "key": "csp_YongLe",
-      "name": "永乐视频",
-      "type": 3,
-      "api": "csp_YongLe",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1,
-      "ext": ""
-    },
-    {
-      "key": "csp_XiGua",
-      "name": "西瓜短剧",
-      "type": 3,
-      "api": "csp_XiGua",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1,
-      "ext": ""
-    },
-    {
       "key": "csp_YiYingShi",
       "name": "壹影视",
       "type": 3,
@@ -134,52 +103,12 @@
       "quickSearch": 1,
       "filterable": 1,
       "ext": ""
-    },
-    {
-      "key": "csp_DouBan",
-      "name": "豆瓣",
-      "type": 3,
-      "api": "csp_DouBan",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1,
-      "ext": ""
-    },
-    {
-      "key": "csp_YingShiGongChang",
-      "name": "影视工厂",
-      "type": 3,
-      "api": "csp_YingShiGongChang",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1,
-      "ext": ""
-    },
-    {
-      "key": "csp_AnManBaShi",
-      "name": "动漫巴士",
-      "type": 3,
-      "api": "csp_AnManBaShi",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1,
-      "ext": ""
-    },
+    },    
     {
       "key": "csp_FourKvm",
       "name": "4KVM",
       "type": 3,
       "api": "csp_FourKvm",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1,
-      "ext": ""
-    },
-    {
-      "key": "csp_YingTan4K",
-      "name": "影探4K",
-      "type": 3,
-      "api": "csp_YingTan4K",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1,
@@ -263,6 +192,26 @@
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1,
+      "ext": ""
+    },
+    {
+      "key": "csp_Login",
+      "name": "登录中心",
+      "type": 3,
+      "api": "csp_Login",
+      "searchable": 0,
+      "quickSearch": 0,
+      "filterable": 0,
+      "ext": ""
+    },
+    {
+      "key": "push_agent",
+      "name": "手机推送",
+      "type": 3,
+      "api": "csp_Push",
+      "searchable": 0,
+      "quickSearch": 0,
+      "filterable": 0,
       "ext": ""
     }
   ]
