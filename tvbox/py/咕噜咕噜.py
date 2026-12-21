@@ -42,7 +42,7 @@ from urllib.parse import quote
 API_URL = "http://103.45.132.22:19987/app/bn/v2"
 HOST = "http://103.45.132.22:19987"
 USER_AGENT = "Dart/3.10 (dart:io)"
-APP_VERSION = "2.2.5"  # 2026-11-07 官网 glgl.tv 现行安卓版本；服务端版本守卫只认这个版本号（构建号/签名不校验）。
+APP_VERSION = "2.3.0"  # 2026-12-21 官网 glgl.tv 现行安卓版本；服务端版本守卫只认这个版本号（构建号/签名不校验）。
 # 版本失效时源会自己去官网拉新版本号重试（见 Spider._refresh_version），不用再手动改。
 BUILD_NUMBER = "20109"
 APP_SIGNATURE = "32E0AB4FF93A29CE0E6F0BFB01F2F1B788E76262731F3F30F509CB822428ED58"

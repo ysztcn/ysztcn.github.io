@@ -19,7 +19,7 @@ class Spider(Spider):
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
             'Accept': 'application/json',
             'X-Client': '8f3d2a1c7b6e5d4c9a0b1f2e3d4c5b6a',
-            'web-sign': 'ddtvf65f3a83d6d9ad6f',
+            'web-sign': 'ddtvf65f3a83d8d9ad6f',
         }
 
     def homeContent(self, filter):

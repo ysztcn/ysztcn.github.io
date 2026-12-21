@@ -1,5 +1,5 @@
 {
-  "spider": "./custom_spider.jar;md5;38fba0e28bf38e7c569e3a65486542ca",
+  "spider": "./custom_spider.jar;md5;c85f84111387e478d4f5c216e7b83a35",
   "sites": [
     {
       "key": "csp_DouBan",
@@ -95,16 +95,6 @@
       "ext": ""
     },
     {
-      "key": "csp_YiYingShi",
-      "name": "壹影视",
-      "type": 3,
-      "api": "csp_YiYingShi",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1,
-      "ext": ""
-    },    
-    {
       "key": "csp_FourKvm",
       "name": "4KVM",
       "type": 3,
@@ -139,56 +129,6 @@
       "name": "咕噜咕噜",
       "type": 3,
       "api": "csp_GuLu",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1,
-      "ext": ""
-    },
-    {
-      "key": "csp_HuangJu",
-      "name": "黄剧短剧",
-      "type": 3,
-      "api": "csp_HuangJu",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1,
-      "ext": ""
-    },
-    {
-      "key": "csp_HuangGuo",
-      "name": "黄果",
-      "type": 3,
-      "api": "csp_HuangGuo",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1,
-      "ext": ""
-    },
-    {
-      "key": "csp_FanQieDuanJu",
-      "name": "番茄短剧",
-      "type": 3,
-      "api": "csp_FanQieDuanJu",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1,
-      "ext": ""
-    },
-    {
-      "key": "csp_HongGuoDuanJu",
-      "name": "红果短剧",
-      "type": 3,
-      "api": "csp_HongGuoDuanJu",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1,
-      "ext": ""
-    },
-    {
-      "key": "csp_HongGuo",
-      "name": "红果短剧(网页版)",
-      "type": 3,
-      "api": "csp_HongGuo",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1,
