@@ -1,5 +1,5 @@
 {
-	"spider": "./custom_spider.jar;md5;33b15977fb4e0b4a6bc0eb752779da4e",
+	"spider": "./ysztspider/custom_spider.jar;md5;c85f84111387e478d4f5c216e7b83a35",
 	"wallpaper": "https://深色壁纸.xxooo.cf/",
 	"sites": [
 		{
@@ -7,7 +7,8 @@
 			"name": "🌚┃豆瓣┃影视",
 			"type": 3,
 			"searchable": 0,
-			"api": "./py/豆瓣.py",
+			"api": "csp_DouBan",
+			"quickSearch": 0,
 			"ext": ""
 		},
 		{
@@ -33,30 +34,30 @@
 			"style": {
 				"ratio": 1.5
 			},
-			"api": "./py/bilibili.py",
+			"api": "csp_Bilibili",
 			"ext": ""
 		},
 		{
 			"key": "金牌",
 			"name": "🥇️┃金牌┃影视",
 			"type": 3,
-			"api": "./py/金牌影视.py",
+			"api": "csp_GoldMovie",
 			"ext": {
-				"site": "https://www.jiabaide.cn"
+				"site": "https://www.jpyy.com"
 			}
 		},
 		{
 			"key": "小苹果",
 			"name": "🍎┃小苹果┃影视",
 			"type": 3,
-			"api": "./py/小苹果.py"
+			"api": "csp_XiaoPingGuo"
 		},
 		{
 			"key": "爱电影",
 			"name": "🥇️┃爱电影┃影视",
 			"type": 3,
-			"api": "./py/爱电影.py",
-			"ext": ""
+			"api": "csp_GoldMovie",
+			"ext": {"site": "https://www.gs4x7nq4.com"}
 		},
 		{
 			"key": "vidhub",
