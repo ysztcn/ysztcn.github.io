@@ -50,7 +50,7 @@
 			"key": "小苹果",
 			"name": "🍎┃小苹果┃影视",
 			"type": 3,
-			"api": "csp_XiaoPingGuo"
+			"api": "./py/小苹果.py"
 		},
 		{
 			"key": "爱电影",
@@ -63,21 +63,21 @@
 			"key": "vidhub",
 			"name": "🎬┃vidhub┃影视",
 			"type": 3,
-			"api": "./py/vidhub.py",
+			"api": "csp_VidHub",
 			"ext": ""
 		},
 		{
 			"key": "独播库",
 			"name": "🎬┃独播库┃影视",
 			"type": 3,
-			"api": "./py/独播库.py",
+			"api": "csp_DuBoKu",
 			"ext": ""
 		},
 		{
 			"key": "多多追剧",
 			"name": "🌀┃多多追剧┃影视",
 			"type": 3,
-			"api": "./py/多多追剧.py",
+			"api": "csp_DuoDuo",
 			"ext": ""
 		},
 		{
@@ -91,7 +91,7 @@
 			"key": "皮皮驴",
 			"name": "🐴┃皮皮驴┃视频",
 			"type": 3,
-			"api": "./py/皮皮驴.py"
+			"api": "csp_PiPiLv"
 		},
 		{
 			"key": "剧场TV",
@@ -151,7 +151,7 @@
 			"key": "七猫短剧",
 			"name": "🐈┃七猫┃短剧",
 			"type": 3,
-			"api": "./py/七猫短剧.py"
+			"api": "csp_QiMao"
 		},
 		{
 			"key": "华视界",
