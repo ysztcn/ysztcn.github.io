@@ -30,6 +30,7 @@ import sys
 import re
 import json
 import time
+import random
 import base64
 import hashlib
 import urllib.parse
@@ -190,18 +191,49 @@ class Spider(Spider):
       return ''
     return rsp.text
 
+  _ROBOT_STATIC = 'PXhw7UT1B0a9kQDKZsjIASmOezxYG4CHo5Jyfg2b8FLpEvRr3WtVnlqMidu6cN'
+
+  @staticmethod
+  def _robotEncrypt(text):
+    """复刻人机验证页 JS 的 encrypt(): 静态表字符后移3位, 每字符前后插入随机表字符, 再 base64"""
+    out = []
+    for ch in text:
+      idx = Spider._ROBOT_STATIC.find(ch)
+      code = Spider._ROBOT_STATIC[(idx + 3) % 62] if idx != -1 else ch
+      out.append(random.choice(Spider._ROBOT_STATIC))
+      out.append(code)
+      out.append(random.choice(Spider._ROBOT_STATIC))
+    return base64.b64encode(''.join(out).encode('ascii')).decode('ascii')
+
+  def _passRobotVerify(self, url, text, ref=None, sign=None):
+    """过「人机验证」页: 模拟页面 JS 向 /robot.php 回传加密的 value/token"""
+    match = re.search(r'var token\s*=\s*encrypt\("([^"]+)"\)', text or '')
+    if not match:
+      return False
+    body = 'value=%s&token=%s' % (
+      self._robotEncrypt(url), self._robotEncrypt(match.group(1)))
+    headers = self._buildHeaders(ref, sign)
+    headers['Content-Type'] = 'application/x-www-form-urlencoded'
+    headers['Origin'] = self.HOST
+    headers['X-Requested-With'] = 'XMLHttpRequest'
+    rsp = self.s.post(self.HOST + '/robot.php', data=body, headers=headers, timeout=self.TIMEOUT)
+    return rsp.status_code == 200
+
   def fetch(self, url, ref=None):
-    """GET请求: 带 Worker 票; 遇到"系统安全验证"页重新取票重试"""
-    for sign in self._validSigns():
-      text = self._httpGet(url, self._buildHeaders(ref, sign))
-      if text == '':
-        return ''
-      if '系统安全验证' not in text:
-        return text
-    if self._pullWorkerTicket(force=True):
-      text = self._httpGet(url, self._buildHeaders(ref))
-      if text and '系统安全验证' not in text:
-        return text
+    """GET请求: 带 Worker 票; 遇到人机验证/系统安全验证页时过验证或重新取票重试"""
+    for _ in range(3):
+      sign = self._pickSign()
+      if sign:
+        text = self._httpGet(url, self._buildHeaders(ref, sign))
+        if text == '':
+          return ''
+        if '人机验证' in text:
+          if self._passRobotVerify(url, text, ref, sign):
+            continue
+        elif '系统安全验证' not in text:
+          return text
+      if not self._pullWorkerTicket(force=True):
+        break
     self._needNewSign()
     return ''
 

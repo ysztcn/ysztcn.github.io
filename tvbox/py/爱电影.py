@@ -23,7 +23,7 @@ class Spider(Spider):
     },
     '''
     def init(self, extend=""):
-        self.host = "https://www.ivdy.com"
+        self.host = "https://www.gs4x7nq4.com/"
         if extend:
             site = json.loads(extend).get('site', '').split(',')[0].strip()
             if site:

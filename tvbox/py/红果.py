@@ -516,7 +516,11 @@ MEDIA_UA = "com.phoenix.read/71332"
 # 旧的 POST novel/player/multi_video_model/player/v1 已被服务端下线, 无论签名对不对都回
 # HTTP 200 + 0 字节, 与出口 IP / 设备号无关 (2026-12-03 交叉验证: 同一签名打 video_tab 出 23KB)。
 _HG_PLAYBACK_URL = VIDEO_URL
-_HG_PLAYBACK_UA = APP_UA
+_HG_PLAYBACK_UA = (
+    "com.phoenix.read/73932 (Linux; U; Android 16; zh_CN; 25053RT47C; "
+    "Build/BP2A.250605.031.A3; Cronet/TTNetVersion:04657795 2026-01-23 "
+    "QuicVersion:c67e9834 2025-09-08)"
+)
 # 红果分类/内容/详情统一走字节 fqnovel 接口 (与番茄小说同一套六神签名, 靠 aid 区分):
 #   红果短剧 aid=8662, app_name=novelread (与播放层 _video_model 一致)
 HG_FQ_HOST = "api5-normal-sinfonlineb.fqnovel.com"
@@ -2308,6 +2312,9 @@ def _playback_v5_proto(fields) -> bytes:
         if isinstance(value, int):
             v = value * 2 if value >= 0 else -value * 2 - 1
             _varint_field(out, tag, v)
+        elif isinstance(value, float):
+            _append_uvarint(out, tag * 8 + 5)
+            out.extend(struct.pack("<f", value))
         else:
             b = value.encode("utf-8") if isinstance(value, str) else bytes(value)
             if len(b) > 0:
@@ -2869,27 +2876,40 @@ def _playback_v5_process_identity() -> tuple[bytes, int]:
         _PLAYBACK_V5_PROCESS_STARTED = int(time.time() * 1000)
     return _PLAYBACK_V5_PROCESS_NONCE, _PLAYBACK_V5_PROCESS_STARTED
 
-def _playback_v5_medusa(query_hash: bytes, f13: bytes, ts: int, who: dict, field21: int = 377) -> str:
-    """V5 x-medusa, 移植自已验证参考实现 (playback-v5.js medusa)。"""
+def _playback_v5_medusa(query_hash: bytes, f13: bytes, ts: int, who: dict, now_ms: int | None = None, field21: int = 369) -> str:
+    """V5 x-medusa, 对齐上游 N3urda/hongguoTV 当前 App 协议 (v04.10.03, field21=369)。"""
     import secrets
-    process_nonce, process_started = _playback_v5_process_identity()
+    process_nonce_bytes, process_started = _playback_v5_process_identity()
+    process_nonce = process_nonce_bytes.decode("ascii")
+    device_token = "A" + (process_nonce + "A" * 24)[:24]
     flags = bytes(8)
+    brand = who.get("device_brand") or "HONOR"
+    device_type = who["device_type"]
+    now = now_ms if now_ms is not None else int(time.time() * 1000)
     device = _playback_v5_proto([
-      (1, 1), (2, 2), (3, "8662"), (4, who["device_id"]), (5, process_nonce),
-      (6, "!noperm!"), (12, "Asia/Shanghai,8"), (13, "zh_CN"), (22, who["os_version"]),
-      (25, process_started), (30, who["device_type"]), (31, "HONOR"),
-      (32, who["device_type"]), (34, "HONOR"),
+      (1, 1), (2, 2), (3, "8662"), (4, who["device_id"]), (5, device_token),
+      (6, "!noperm!"), (7, -888888), (8, -888888), (9, 3), (10, -888888),
+      (11, "!notset!"), (12, "Asia/Shanghai,8"), (13, "zh_CN"), (14, 4),
+      (16, 0.0), (17, 0.0), (18, 0.0), (19, 0.0), (20, 0.0), (21, 0.0),
+      (22, who["os_version"]), (23, 41), (24, 36),
+      (25, process_started), (26, process_started), (27, process_started),
+      (28, now), (29, -1), (30, device_type), (31, brand), (32, device_type),
+      (33, device_type), (34, brand), (35, brand), (36, brand), (38, 31),
     ])
     env = _playback_v5_proto([
-      (6, "v04.10.03.04-bugfix"), (8, who["channel"]), (12, device), (14, who["version_name"]),
+      (1, 100 + secrets.randbelow(21)), (2, 247235599), (3, 247235596), (5, 7),
+      (6, "v04.10.03.04-bugfix"), (7, 10001 + secrets.randbelow(2000)),
+      (8, who["channel"]), (12, device),
+      (13, _playback_v5_proto([(1, ts), (2, -2), (4, 200)])),
+      (14, who["version_name"]),
     ])
     message = _playback_v5_proto([
       (1, _PLAYBACK_V5_MAGIC), (2, 5), (3, secrets.randbits(32)), (4, "8662"),
       (5, who["device_id"]), (6, "646637794"), (7, who["version_name"]),
       (8, "v04.10.03-ml-android"), (9, 0x040A0300), (10, flags), (12, ts),
       (13, f13), (14, query_hash[:6]),
-      (15, _playback_v5_proto([(1, 1), (2, 1), (3, 1), (5, 1)])),
-      (17, ts), (20, "none"), (21, field21), (23, env),
+      (15, _playback_v5_proto([(1, 305), (2, 4), (3, 694367), (5, 1621072674)])),
+      (16, device_token), (17, ts), (20, "none"), (21, field21), (23, env),
       (24, '{"cmr":16777216,"cmr2":16777216,"un_h":11,"vpn":0,"kd":0,"dyn":"","do":1,"tk":true}'),
     ])
     nonce = secrets.randbits(32)
@@ -3059,7 +3079,7 @@ def _sign_playback_v5(base_url: str, query_params: dict, body_bytes: bytes | Non
         headers = {
             "x-khronos": str(ts),
             "x-helios": _playback_v5_helios(ts),
-            "x-medusa": _playback_v5_medusa(query_hash, f13, ts, who),
+            "x-medusa": _playback_v5_medusa(query_hash, f13, ts, who, now_ms),
         }
         if has_body:
             headers["x-ss-stub"] = body_md5.hex().upper()
@@ -3069,10 +3089,10 @@ def _sign_playback_v5(base_url: str, query_params: dict, body_bytes: bytes | Non
     raise HongguoPluginError("无法在 1024 次 ticket 尝试内生成 V5 播放签名")
 
 def _encode_query(params: dict) -> str:
-    """按插入顺序拼接查询串 (HGTV 非排序)"""
+    """按插入顺序拼接查询串 (HGTV 非排序); 空字符串参数需保留 (如 from_video_id=)。"""
     parts = []
     for k, v in params.items():
-        if v is None or v == "":
+        if v is None:
             continue
         parts.append(f"{quote(str(k), safe='')}={quote(str(v), safe='')}")
     return "&".join(parts)
@@ -3092,25 +3112,21 @@ def _uuid_like() -> str:
     raw = secrets.token_hex(16)
     return f"{raw[:8]}-{raw[8:12]}-{raw[12:16]}-{raw[16:20]}-{raw[20:]}"
 
-def _playback_query(video_id: str, device_id: str, install_id: str, klink_egdi: str = "") -> dict:
-    """video_tab 的 query: 设备公参 + 本集 video_id。字段集与 App 端一致, 缺 need_all_video_definition
-    时服务端只回一档清晰度。"""
-    q = {
-        "ac": "wifi", "channel": "update_64", "aid": "8662", "app_name": "novelread",
-        "version_code": "73932", "version_name": "7.3.9.32", "device_platform": "android",
-        "os": "android", "ssmix": "a", "device_type": "25053RT47C", "device_brand": "Redmi",
-        "language": "zh", "os_api": "36", "os_version": "16", "manifest_version_code": "73932",
-        "resolution": "1280*2772", "dpi": "520", "update_version_code": "73932",
-        "host_abi": "arm64-v8a", "dragon_device_type": "phone", "pv_player": "73932",
-        "compliance_status": "0", "need_personal_recommend": "1", "player_so_load": "1",
-        "is_android_pad_screen": "0", "iid": install_id, "cdid": _uuid_like(), "device_id": device_id,
-        "video_id": str(video_id), "video_id_type": "0", "device_level": "1",
-        "need_all_video_definition": "1", "need_mp4_align": "0", "use_os_player": "0",
-        "video_platform": "1024", "source": "0", "from_video_id": "",
+def _playback_query(video_id: str, device_id: str, install_id: str) -> dict:
+    """video_tab 的 query: 对齐上游当前 App 协议版本 (7.4.7.32/74732)。"""
+    return {
+        "aid": "8662", "app_name": "novelread", "version_code": "74732",
+        "version_name": "7.4.7.32", "update_version_code": "74732",
+        "manifest_version_code": "74732", "os": "android", "ssmix": "a",
+        "channel": "update_64", "device_platform": "android",
+        "device_type": "25053RT47C", "device_brand": "Redmi",
+        "os_version": "16", "os_api": "36", "ac": "wifi", "language": "zh",
+        "host_abi": "arm64-v8a", "iid": install_id, "cdid": _uuid_like(),
+        "device_id": device_id, "video_id": str(video_id), "video_id_type": "0",
+        "device_level": "1", "need_all_video_definition": "1",
+        "need_mp4_align": "0", "use_os_player": "0", "video_platform": "1024",
+        "source": "0", "from_video_id": "",
     }
-    if klink_egdi:
-        q["klink_egdi"] = klink_egdi
-    return q
 
 def _decode_base64_text(value: str) -> str | None:
     try:
@@ -4814,11 +4830,10 @@ def _video_model_v5(video_id: str, devices: Mapping[str, Any]) -> dict[str, Any]
     设备号必须注册过 (一对号只能签一次), 签名/响应格式错误时抛异常由上层轮换设备号。"""
     device_id = str(devices.get("device_id") or "")
     install_id = str(devices.get("install_id") or "")
-    klink_egdi = str(devices.get("klink_egdi") or "")
     if not device_id or not install_id:
         raise HongguoPluginError("V5 播放缺少已注册设备号")
     signed_url, headers = _sign_playback_v5(
-        _HG_PLAYBACK_URL, _playback_query(video_id, device_id, install_id, klink_egdi),
+        _HG_PLAYBACK_URL, _playback_query(video_id, device_id, install_id),
         None, int(time.time() * 1000))
     headers["User-Agent"] = _HG_PLAYBACK_UA
     headers["Accept"] = "application/json"
